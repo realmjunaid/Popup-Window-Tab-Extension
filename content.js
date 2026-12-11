@@ -8,8 +8,13 @@ if (!globalThis.__pwtContent) {
 
   document.addEventListener("mousedown", onMouseDown, true);
   document.addEventListener("mouseup", onMouseDown, true);
-  document.addEventListener("click", onActivate, true);
-  document.addEventListener("auxclick", onActivate, true);
+  // "all" mode must run in capture so SPA routers cannot claim the click first.
+  // "newtab" mode runs in bubble so same-tab routers (Discord channels, etc.)
+  // can preventDefault — those links often have target=_blank but stay in-page.
+  document.addEventListener("click", onActivateCapture, true);
+  document.addEventListener("auxclick", onActivateCapture, true);
+  document.addEventListener("click", onActivateBubble, false);
+  document.addEventListener("auxclick", onActivateBubble, false);
   window.addEventListener("pwt-window-open", onWindowOpen);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && (changes.sites || changes.settings)) refresh();
@@ -88,6 +93,16 @@ if (!globalThis.__pwtContent) {
     event.preventDefault();
   }
 
+  function onActivateCapture(event) {
+    if (state.mode !== "all") return;
+    onActivate(event);
+  }
+
+  function onActivateBubble(event) {
+    if (state.mode === "all") return;
+    onActivate(event);
+  }
+
   function onActivate(event) {
     if (event.type === "click" && event.button !== 0) return;
     if (event.type === "auxclick" && event.button !== 1) return;
@@ -96,11 +111,11 @@ if (!globalThis.__pwtContent) {
     const href = linkHref(anchor);
     if (!href || recentlyHandled(href)) {
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
       return;
     }
     event.preventDefault();
-    event.stopPropagation();
+    event.stopImmediatePropagation();
     markHandled(href);
     openPopup(href);
   }
